@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TrollApps</title>
+
+<!-- Favicon -->
+<link rel="icon" href="https://trollstore.app/wp-content/uploads/2022/09/TrollStore-Logo-300x300.jpg" type="image/jpeg" />
+
+<!-- PWA Manifest -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#000000" />
+
+<!-- iOS PWA support -->
+<link rel="apple-touch-icon" href="https://trollstore.app/wp-content/uploads/2022/09/TrollStore-Logo-300x300.jpg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="TrollApps">
+
+<style>
+    body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background-color: #000;
+        color: #fff;
+        margin: 0;
+        padding: 0;
+    }
+    .banner {
+        background-color: #222;
+        color: #fff;
+        padding: 12px 16px;
+        text-align: center;
+        font-size: 15px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    .banner button {
+        background: linear-gradient(90deg, #0a84ff, #5ac8fa);
+        border: none;
+        border-radius: 12px;
+        color: white;
+        padding: 6px 12px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    header {
+        position: sticky;
+        top: 0;
+        background-color: #111;
+        padding: 10px;
+        z-index: 100;
+    }
+    header input {
+        width: 100%;
+        padding: 10px;
+        border-radius: 12px;
+        border: none;
+        outline: none;
+        background: #222;
+        color: #fff;
+        font-size: 16px;
+    }
+    h2 {
+        margin: 16px;
+    }
+    .app-list {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        gap: 16px;
+        padding: 16px;
+    }
+    .app-card {
+        background-color: #111;
+        border-radius: 16px;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.4);
+        transition: transform 0.2s ease;
+    }
+    .app-card:hover {
+        transform: translateY(-4px);
+    }
+    .app-icon {
+        width: 80px;
+        height: 80px;
+        border-radius: 18px;
+        margin-bottom: 12px;
+        object-fit: cover;
+        background-color: #222;
+    }
+    .app-name {
+        font-size: 18px;
+        font-weight: 600;
+        margin-bottom: 4px;
+    }
+    .app-developer {
+        font-size: 14px;
+        color: #aaa;
+        margin-bottom: 8px;
+    }
+    .app-description {
+        font-size: 14px;
+        color: #ccc;
+        flex-grow: 1;
+        white-space: pre-line;
+        margin-bottom: 12px;
+    }
+    .install-btn {
+        background: linear-gradient(90deg, #0a84ff, #5ac8fa);
+        border: none;
+        border-radius: 16px;
+        color: white;
+        padding: 8px 16px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: opacity 0.2s ease;
+    }
+    .install-btn:hover {
+        opacity: 0.8;
+    }
+    .featured {
+        border: 2px solid gold;
+    }
+</style>
+</head>
+<body>
+<div class="banner">
+    <span>📱 Want to install this as an app? Tap below:</span>
+    <button id="installBtn">Install App</button>
+</div>
+
+<header>
+    <input id="searchBar" type="text" placeholder="Search apps...">
+</header>
+<main>
+    <h2>🌟 Featured Apps</h2>
+    <div id="featuredList" class="app-list"></div>
+    <h2>📦 All Apps</h2>
+    <div id="appList" class="app-list"></div>
+</main>
+
+<script>
+let deferredPrompt = null;
+
+window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    document.getElementById('installBtn').style.display = 'inline-block';
+});
+
+document.getElementById('installBtn').addEventListener('click', () => {
+    if (deferredPrompt) {
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.then(() => {
+            deferredPrompt = null;
+        });
+    }
+});
+
+const URLS = [
+    "https://wuxu1.github.io/wuxu-complete-plus.json",
+    "https://wuxu1.github.io/wuxu-complete.json"
+];
+
+async function fetchAllSources() {
+    const results = await Promise.all(URLS.map(url => fetch(url).then(r => r.json())));
+    return results;
+}
+
+function createCard(app, isFeatured=false) {
+    const latestVersion = app.versions && app.versions.length > 0 ? app.versions[0] : {};
+    const ipaURL = latestVersion.downloadURL || app.downloadURL || '';
+    const card = document.createElement('div');
+    card.className = 'app-card' + (isFeatured ? ' featured' : '');
+    card.innerHTML = `
+        <img class="app-icon" src="${app.iconURL}" alt="${app.name}">
+        <div class="app-name">${app.name}</div>
+        <div class="app-developer">${app.developerName || ''}</div>
+        <div class="app-description">${latestVersion.localizedDescription || app.localizedDescription || ''}</div>
+        <button class="install-btn" onclick="window.location.href='apple-magnifier://install?url=${encodeURIComponent(ipaURL)}'">Install</button>
+    `;
+    return card;
+}
+
+function renderApps(apps, featuredIds) {
+    const appList = document.getElementById('appList');
+    const featuredList = document.getElementById('featuredList');
+    appList.innerHTML = '';
+    featuredList.innerHTML = '';
+
+    apps.forEach(app => {
+        const isFeatured = featuredIds.includes(app.bundleIdentifier);
+        const card = createCard(app, isFeatured);
+        if (isFeatured) {
+            featuredList.appendChild(card.cloneNode(true));
+        }
+        appList.appendChild(card);
+    });
+}
+
+function setupSearch(apps, featuredIds) {
+    const searchBar = document.getElementById('searchBar');
+    searchBar.addEventListener('input', () => {
+        const query = searchBar.value.toLowerCase();
+        const filtered = apps.filter(app => 
+            app.name.toLowerCase().includes(query) ||
+            (app.developerName && app.developerName.toLowerCase().includes(query))
+        );
+        renderApps(filtered, featuredIds);
+    });
+}
+
+(async function init() {
+    const sources = await fetchAllSources();
+    const allApps = sources.flatMap(src => src.apps || []);
+    const allFeatured = [...new Set(sources.flatMap(src => src.featuredApps || []))];
+    renderApps(allApps, allFeatured);
+    setupSearch(allApps, allFeatured);
+})();
+</script>
+</body>
+</html>
